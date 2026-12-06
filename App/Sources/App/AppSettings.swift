@@ -56,6 +56,11 @@ final class AppSettings: ObservableObject {
     @Published var craftFolderTitle: String {
         didSet { kv.set(craftFolderTitle, forKey: "craftFolderTitle") }
     }
+    /// Where "Transcribe" sends text. Craft until the final Craft import is
+    /// done; switched to Emerson by the user.
+    @Published var notesDestination: NotesDestination {
+        didSet { kv.set(notesDestination.rawValue, forKey: "notesDestination") }
+    }
     @Published var cachedCraftFolders: [CraftFolder] {
         didSet {
             if let data = try? JSONEncoder().encode(cachedCraftFolders) {
@@ -87,6 +92,7 @@ final class AppSettings: ObservableObject {
         autoDeleteAfterUpload = kv.bool(forKey: "autoDeleteAfterUpload")
         iCloudBackupEnabled = kv.bool(forKey: "iCloudBackupEnabled")
         craftAPIURL = kv.string(forKey: "craftAPIURL") ?? ""
+        notesDestination = kv.string(forKey: "notesDestination").flatMap(NotesDestination.init(rawValue:)) ?? .craft
         craftFolderId = kv.string(forKey: "craftFolderId") ?? ""
         craftFolderTitle = kv.string(forKey: "craftFolderTitle") ?? ""
         let threshold = kv.longLong(forKey: "summarizeThresholdMinutes")
@@ -133,6 +139,7 @@ final class AppSettings: ObservableObject {
         autoDeleteAfterUpload = kv.bool(forKey: "autoDeleteAfterUpload")
         iCloudBackupEnabled = kv.bool(forKey: "iCloudBackupEnabled")
         craftAPIURL = kv.string(forKey: "craftAPIURL") ?? craftAPIURL
+        notesDestination = kv.string(forKey: "notesDestination").flatMap(NotesDestination.init(rawValue:)) ?? notesDestination
         craftFolderId = kv.string(forKey: "craftFolderId") ?? craftFolderId
         craftFolderTitle = kv.string(forKey: "craftFolderTitle") ?? craftFolderTitle
         let threshold = kv.longLong(forKey: "summarizeThresholdMinutes")

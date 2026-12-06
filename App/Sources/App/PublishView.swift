@@ -6,6 +6,7 @@ import AppKit
 struct PublishView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var emersonFolder: EmersonFolder
     @Binding var recording: Recording
 
     @State private var publishMode: PublishMode = .draft
@@ -61,9 +62,11 @@ struct PublishView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
-                Toggle("Transcribe to Craft", isOn: $settings.autoSendToCraft)
-                if !settings.hasCraftConfig {
-                    Text("Add your Craft API URL and folder in Settings to enable this.")
+                Toggle("Transcribe to \(settings.notesDestination.title)", isOn: $settings.autoSendToCraft)
+                if !notesReady {
+                    Text(settings.notesDestination == .craft
+                         ? "Add your Craft API URL and folder in Settings to enable this."
+                         : "Choose Emerson's notes folder in Settings to enable this.")
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
@@ -165,8 +168,8 @@ struct PublishView: View {
             }
 
             var craftFailed = false
-            if settings.autoSendToCraft && settings.hasCraftConfig {
-                craftFailed = await sendToCraft() == false
+            if settings.autoSendToCraft && notesReady {
+                craftFailed = await sendToNotes() == false
             }
 
             // Only reclaim local space once every destination that needed
@@ -211,16 +214,36 @@ struct PublishView: View {
         }
     }
 
+    /// Whether the chosen notes destination is set up enough to send to.
+    private var notesReady: Bool {
+        settings.notesDestination == .craft ? settings.hasCraftConfig : emersonFolder.isSet
+    }
+
     @discardableResult
-    private func sendToCraft() async -> Bool {
+    private func sendToNotes() async -> Bool {
+        let name = settings.notesDestination.title
         do {
-            let label = try await CraftPublisher.send(recording: recording, settings: settings)
-            recording.sentToCraft = true
+            let sent = try await NotesPublisher.send(recording: recording, settings: settings, emerson: emersonFolder)
+            switch settings.notesDestination {
+            case .craft:
+                recording.sentToCraft = true
+            case .emerson:
+                recording.emersonNoteID = sent.emersonNoteID
+                recording.emersonNotePath = sent.emersonNotePath
+            }
             store.update(recording)
-            statusMessage = (statusMessage ?? "") + " \(label) sent to Craft."
+            statusMessage = (statusMessage ?? "") + " \(sent.label) sent to \(name)."
             return true
+        } catch NotesPublisher.NotesError.needsReplaceConfirmation {
+            // Publishing can't stop to ask. The note already exists, so the
+            // text has already left; leave it alone and say how to re-send.
+            statusMessage = (statusMessage ?? "") + " Already in Emerson — use Transcribe on the Edit screen to replace its text."
+            return true
+        } catch NotesPublisher.NotesError.needsRecreateConfirmation {
+            errorMessage = (errorMessage ?? "") + " This recording's Emerson note can't be found. Use Transcribe on the Edit screen to make a new one."
+            return false
         } catch {
-            errorMessage = (errorMessage ?? "") + " Craft send failed: \(error.localizedDescription)"
+            errorMessage = (errorMessage ?? "") + " \(name) send failed: \(error.localizedDescription)"
             return false
         }
     }

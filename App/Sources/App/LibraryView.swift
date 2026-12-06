@@ -84,6 +84,7 @@ private struct RecordingRow: View {
         if recording.backedUpToICloud { labels.append("iCloud") }
         if recording.episode.syncedToBaserow { labels.append("Baserow") }
         if recording.sentToCraft { labels.append("Craft") }
+        if recording.emersonNoteID != nil { labels.append("Emerson") }
         if recording.episode.transistorEpisodeId != nil { labels.append("Transistor") }
         return labels
     }

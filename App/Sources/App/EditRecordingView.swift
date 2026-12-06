@@ -7,6 +7,7 @@ struct EditRecordingView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var backupManager: BackupManager
+    @EnvironmentObject var emersonFolder: EmersonFolder
     @EnvironmentObject var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @StateObject private var player = AudioPlayer()
@@ -19,6 +20,10 @@ struct EditRecordingView: View {
     @State private var showShareSheet = false
     @State private var showDeleteConfirm = false
     @State private var showReplaceConfirm = false
+    @State private var notesPrompt: NotesPrompt?
+
+    /// Questions a send to Emerson can ask before it changes anything.
+    private enum NotesPrompt { case replace, recreate }
     @State private var errorMessage: String?
     @State private var statusMessage: String?
     @State private var isTranscribing = false
@@ -68,6 +73,20 @@ struct EditRecordingView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This permanently deletes the audio file and removes it from your Library. This can't be undone.")
+        }
+        .alert(
+            notesPrompt == .replace ? "Replace the Emerson note's text?" : "Make a new Emerson note?",
+            isPresented: Binding(get: { notesPrompt != nil }, set: { if !$0 { notesPrompt = nil } }),
+            presenting: notesPrompt
+        ) { prompt in
+            Button(prompt == .replace ? "Replace Text" : "Make New Note") {
+                Task { await transcribeToNotes(replace: prompt == .replace, recreate: prompt == .recreate) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { prompt in
+            Text(prompt == .replace
+                 ? "This recording already has a note in Emerson. Replace the words in that note with the new text? The note's title and settings stay as they are; anything you wrote in it will be replaced."
+                 : "The Emerson note for this recording can't be found (it may have been deleted). Make a new one?")
         }
         .confirmationDialog(
             "Replace the original recording?",
@@ -207,7 +226,7 @@ struct EditRecordingView: View {
                     }
                     HStack(spacing: 12) {
                         quickActionButton("table", "Baserow") { await pushToBaserow() }
-                        quickActionButton("doc.text", "Transcribe") { await transcribeToCraft() }
+                        quickActionButton("doc.text", "Transcribe") { await transcribeToNotes() }
                     }
                     if isTranscribing {
                         HStack(spacing: 6) {
@@ -424,19 +443,35 @@ struct EditRecordingView: View {
         }
     }
 
-    private func transcribeToCraft() async {
+    /// Sends the transcript/summary to the chosen notes app (Craft or
+    /// Emerson). For Emerson, a recording that already has a note asks before
+    /// replacing its text (or before making a new note if the old one is gone).
+    private func transcribeToNotes(replace: Bool = false, recreate: Bool = false) async {
         errorMessage = nil
         statusMessage = nil
         isTranscribing = true
         defer { isTranscribing = false; transcribeStatus = nil }
 
         do {
-            let label = try await CraftPublisher.send(recording: recording, settings: settings) { status in
+            let sent = try await NotesPublisher.send(
+                recording: recording, settings: settings, emerson: emersonFolder,
+                replaceExisting: replace, recreateIfMissing: recreate
+            ) { status in
                 Task { @MainActor in self.transcribeStatus = status }
             }
-            recording.sentToCraft = true
+            switch settings.notesDestination {
+            case .craft:
+                recording.sentToCraft = true
+            case .emerson:
+                recording.emersonNoteID = sent.emersonNoteID
+                recording.emersonNotePath = sent.emersonNotePath
+            }
             store.update(recording)
-            statusMessage = "\(label) added to \(settings.craftFolderTitle.isEmpty ? "Craft" : settings.craftFolderTitle)."
+            statusMessage = "\(sent.label) added to \(sent.destinationName)."
+        } catch NotesPublisher.NotesError.needsReplaceConfirmation {
+            notesPrompt = .replace
+        } catch NotesPublisher.NotesError.needsRecreateConfirmation {
+            notesPrompt = .recreate
         } catch {
             errorMessage = error.localizedDescription
         }

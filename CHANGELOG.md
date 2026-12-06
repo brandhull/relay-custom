@@ -10,6 +10,22 @@ The version lives in `project.yml` (`MARKETING_VERSION`), along with the build
 number (`CURRENT_PROJECT_VERSION`), which goes up on every build shipped to a
 device and never resets. Each release is tagged `vMAJOR.MINOR.PATCH`.
 
+## 1.3.0 (build 5) — 2026-12-05
+
+### Added
+- Emerson as a notes destination. Settings > Notes Destination switches
+  "Transcribe" between Craft (the default) and Emerson. With Emerson, each
+  transcribed recording becomes a markdown note in the folder you pick under
+  Settings > Emerson > Save notes in: the date and length, the summary (for long
+  recordings), the transcript, and flagged moments.
+- Sending a recording again asks before replacing the note's text, never makes
+  a duplicate, and finds the note again even if you moved or renamed it in
+  Emerson. If the note was deleted, it asks before making a new one. Locked
+  notes are left alone.
+- "Emerson" badge in the Library for recordings sent to Emerson.
+- Tools/EmersonWriterCheck: a fixture test for the note writer, run against a
+  throwaway folder.
+
 ## 1.2.1 (build 4) — 2026-12-05
 
 ### Fixed

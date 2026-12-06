@@ -16,6 +16,11 @@ struct Recording: Identifiable, Codable, Equatable, Hashable {
     /// True once this recording's transcript/summary has been sent to
     /// Craft — drives the Library row's destination badges.
     var sentToCraft: Bool = false
+    /// The `id:` of this recording's Emerson note, and where it was last seen
+    /// (relative to the notes folder). Lets a re-send find the same note,
+    /// even after it's moved or renamed in Emerson, instead of making a copy.
+    var emersonNoteID: String?
+    var emersonNotePath: String?
     /// Timestamps (seconds from the start of the recording) flagged during
     /// capture as moments to revisit later — jump-points only, no labels.
     var flags: [TimeInterval] = []
@@ -27,7 +32,7 @@ struct Recording: Identifiable, Codable, Equatable, Hashable {
     // Custom Codable so older saved recordings (before these fields existed)
     // still decode instead of silently losing the whole library.
     enum CodingKeys: String, CodingKey {
-        case id, fileName, createdAt, duration, episode, audioRemovedLocally, backedUpToICloud, sentToCraft, flags
+        case id, fileName, createdAt, duration, episode, audioRemovedLocally, backedUpToICloud, sentToCraft, flags, emersonNoteID, emersonNotePath
     }
 
     init(id: UUID, fileName: String, createdAt: Date, duration: TimeInterval, episode: EpisodeDraft, audioRemovedLocally: Bool = false, backedUpToICloud: Bool = false, sentToCraft: Bool = false, flags: [TimeInterval] = []) {
@@ -53,6 +58,8 @@ struct Recording: Identifiable, Codable, Equatable, Hashable {
         backedUpToICloud = try container.decodeIfPresent(Bool.self, forKey: .backedUpToICloud) ?? false
         sentToCraft = try container.decodeIfPresent(Bool.self, forKey: .sentToCraft) ?? false
         flags = try container.decodeIfPresent([TimeInterval].self, forKey: .flags) ?? []
+        emersonNoteID = try container.decodeIfPresent(String.self, forKey: .emersonNoteID)
+        emersonNotePath = try container.decodeIfPresent(String.self, forKey: .emersonNotePath)
     }
 
     static var directory: URL {

@@ -5,10 +5,12 @@ struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var backupManager: BackupManager
+    @EnvironmentObject var emersonFolder: EmersonFolder
     @EnvironmentObject var recorder: AudioRecorder
     @State private var isLoadingShows = false
     @State private var showsError: String?
     @State private var showFolderPicker = false
+    @State private var showEmersonPicker = false
     @State private var clearedMessage: String?
     @State private var isLoadingCraftDocs = false
     @State private var craftError: String?
@@ -35,6 +37,11 @@ struct SettingsView: View {
         .sheet(isPresented: $showFolderPicker) {
             FolderPicker { url in
                 backupManager.setFolder(url)
+            }
+        }
+        .sheet(isPresented: $showEmersonPicker) {
+            FolderPicker { url in
+                emersonFolder.setFolder(url)
             }
         }
         #else
@@ -195,6 +202,17 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Send transcripts to", selection: $settings.notesDestination) {
+                        ForEach(NotesDestination.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Notes Destination")
+                } footer: {
+                    Text("Where \"Transcribe\" (and Transcribe on publish) writes a recording's text. Craft stays an option until your final Craft import is done. The summarize threshold and punctuation cleanup below apply to both.")
+                }
+
+                Section {
                     SecureField("Craft API URL", text: $settings.craftAPIURL)
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -243,6 +261,31 @@ struct SettingsView: View {
                     Text("Craft")
                 } footer: {
                     Text("Create an \"All Documents\" API connection in Craft (Connections tab) and paste its URL here. Relay creates a new document in the folder you pick — e.g. your Voicenotes folder — each time you transcribe or summarize a recording. Recordings shorter than the threshold above get the full transcript; longer ones get a summary instead (on supported devices — otherwise the full transcript is used regardless). Clean up punctuation runs full transcripts through an extra on-device pass that fixes sentence breaks without changing wording — off by default since it adds a small chance of the model tweaking a word despite instructions not to.")
+                }
+
+                Section {
+                    Button {
+                        #if os(iOS)
+                        showEmersonPicker = true
+                        #else
+                        emersonFolder.pickFolder()
+                        #endif
+                    } label: {
+                        HStack {
+                            Text("Save notes in")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(emersonFolder.folderName ?? "Choose…")
+                                .foregroundStyle(Theme.muted)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
+                    }
+                } header: {
+                    Text("Emerson")
+                } footer: {
+                    Text("Each transcribed recording becomes a new note in this folder. Sending a recording again asks before replacing its text.")
                 }
 
                 Section("Microphone") {

@@ -14,6 +14,7 @@ struct RelayApp: App {
     @StateObject private var store = RecordingStore.shared
     @StateObject private var settings = AppSettings()
     @StateObject private var backupManager = BackupManager()
+    @StateObject private var emersonFolder = EmersonFolder()
     @StateObject private var recorder = AudioRecorder.shared
     #if os(macOS)
     @AppStorage("macAppearanceMode") private var appearanceMode: AppearanceMode = .system
@@ -37,6 +38,7 @@ struct RelayApp: App {
                 .environmentObject(store)
                 .environmentObject(settings)
                 .environmentObject(backupManager)
+                .environmentObject(emersonFolder)
                 .environmentObject(recorder)
                 .preferredColorScheme(nil)
                 .tint(Theme.accent)
@@ -112,6 +114,7 @@ struct RelayApp: App {
             .environmentObject(store)
             .environmentObject(settings)
             .environmentObject(backupManager)
+            .environmentObject(emersonFolder)
             .environmentObject(recorder)
             .environmentObject(router)
             .preferredColorScheme(appearanceMode.colorScheme)
