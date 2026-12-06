@@ -10,6 +10,14 @@ The version lives in `project.yml` (`MARKETING_VERSION`), along with the build
 number (`CURRENT_PROJECT_VERSION`), which goes up on every build shipped to a
 device and never resets. Each release is tagged `vMAJOR.MINOR.PATCH`.
 
+## 1.3.1 (build 6) — 2026-12-06
+
+### Changed
+- Emerson settings are one row, "Save notes in", showing the folder and its
+  parent (for example "Emerson / Voicenotes"). The separate Subfolder field,
+  "Notes go to" line and Remove Folder button are gone; notes are saved
+  directly in the folder you pick.
+
 ## 1.3.0 (build 5) — 2026-12-05
 
 ### Added

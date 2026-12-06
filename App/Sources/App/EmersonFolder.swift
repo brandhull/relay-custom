@@ -10,11 +10,21 @@ import AppKit
 @MainActor
 final class EmersonFolder: ObservableObject {
     @Published private(set) var folderName: String?
+    /// The folder with its parent, e.g. "Emerson / Voicenotes", so which
+    /// folder notes go into is clear at a glance.
+    @Published private(set) var folderDisplay: String?
 
     private let bookmarkKey = "emersonFolderBookmark"
 
     init() {
-        folderName = resolve()?.lastPathComponent
+        let url = resolve()
+        folderName = url?.lastPathComponent
+        folderDisplay = url.map(Self.display)
+    }
+
+    private static func display(_ url: URL) -> String {
+        let parent = url.deletingLastPathComponent().lastPathComponent
+        return parent.isEmpty || parent == "/" ? url.lastPathComponent : "\(parent) / \(url.lastPathComponent)"
     }
 
     var isSet: Bool { folderName != nil }
@@ -47,6 +57,7 @@ final class EmersonFolder: ObservableObject {
         do {
             UserDefaults.standard.set(try url.bookmarkData(), forKey: bookmarkKey)
             folderName = url.lastPathComponent
+            folderDisplay = Self.display(url)
         } catch {
             print("Failed to bookmark the Emerson folder: \(error)")
         }
@@ -56,6 +67,7 @@ final class EmersonFolder: ObservableObject {
     func clearFolder() {
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
         folderName = nil
+        folderDisplay = nil
     }
 
     /// Runs `work` with the notes folder open for access, and closes it again.

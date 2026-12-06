@@ -275,7 +275,7 @@ struct SettingsView: View {
                             Text("Save notes in")
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Text(emersonFolder.folderName ?? "Choose…")
+                            Text(emersonFolder.folderDisplay ?? "Choose…")
                                 .foregroundStyle(Theme.muted)
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
@@ -285,7 +285,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Emerson")
                 } footer: {
-                    Text("Each transcribed recording becomes a new note in this folder. Sending a recording again asks before replacing its text.")
+                    Text("Pick the folder inside Emerson where recordings should go, for example Emerson > Voicenotes. Each transcribed recording becomes a new note there. Sending a recording again asks before replacing its text.")
                 }
 
                 Section("Microphone") {
