@@ -401,6 +401,7 @@ final class AudioRecorder: NSObject, ObservableObject {
         let final = accumulated
         elapsed = 0
         accumulated = 0
+        startDate = nil
         return final
     }
 
@@ -424,6 +425,7 @@ final class AudioRecorder: NSObject, ObservableObject {
         stopTimer()
         elapsed = 0
         accumulated = 0
+        startDate = nil
         outputURL = nil
         pendingFlags = []
     }
@@ -432,7 +434,11 @@ final class AudioRecorder: NSObject, ObservableObject {
         stopTimer()
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
+                // A tick queued just before stop()/cancel() can run after
+                // them; without this guard it recomputes elapsed from the old
+                // startDate and puts the finished recording's length back on
+                // the Record screen instead of 00:00.
+                guard let self, self.isRecording else { return }
                 let live = self.isPaused ? 0 : Date().timeIntervalSince(self.startDate ?? Date())
                 self.elapsed = self.accumulated + live
                 self.recorder?.updateMeters()

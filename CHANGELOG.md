@@ -10,6 +10,13 @@ The version lives in `project.yml` (`MARKETING_VERSION`), along with the build
 number (`CURRENT_PROJECT_VERSION`), which goes up on every build shipped to a
 device and never resets. Each release is tagged `vMAJOR.MINOR.PATCH`.
 
+## 1.2.1 (build 4) — 2026-12-05
+
+### Fixed
+- The Record screen timer now returns to 00:00 after a recording ends. Before,
+  it could show the last recording's length (a timer tick queued at stop time
+  put the old value back).
+
 ## 1.2.0 (build 3) — 2026-10-23
 
 ### Added

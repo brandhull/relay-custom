@@ -5,8 +5,8 @@ name: Relay
 # to a device and never reset. Both plists read these via $(...) below.
 settings:
   base:
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.2.1"
+    CURRENT_PROJECT_VERSION: "4"
 
 options:
   bundleIdPrefix: com.brandonhull
