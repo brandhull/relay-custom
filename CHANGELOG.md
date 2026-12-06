@@ -10,6 +10,22 @@ The version lives in `project.yml` (`MARKETING_VERSION`), along with the build
 number (`CURRENT_PROJECT_VERSION`), which goes up on every build shipped to a
 device and never resets. Each release is tagged `vMAJOR.MINOR.PATCH`.
 
+## 1.4.0 (build 7) — 2026-12-06
+
+### Added
+- "Add action items" setting (Settings > Emerson), off by default and only
+  shown where Apple Intelligence is available. When on, Transcribe lists the
+  tasks it hears as real `- [ ]` lines under an "Action items" heading in the
+  Emerson note, before the transcript. Each one becomes an open task in
+  Emerson's Tasks and Daily screens, which is why it is opt-in. Nothing is
+  added when no tasks are found.
+
+### Changed
+- Sending a recording to Emerson again no longer disturbs tasks: an existing
+  Action items section (including edits and checked-off tasks) and Emerson's
+  "Completed" section are kept as they are; only the summary and transcript are
+  replaced.
+
 ## 1.3.1 (build 6) — 2026-12-06
 
 ### Changed

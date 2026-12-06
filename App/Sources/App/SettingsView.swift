@@ -20,6 +20,12 @@ struct SettingsView: View {
         case transistorKey, baserowToken, baserowTableId, craftURL
     }
 
+    /// Action items need the on-device model, like Suggest title.
+    private var actionItemsAvailable: Bool {
+        if #available(iOS 26.0, macOS 26.0, *) { return SummarizationService.isAvailable() }
+        return false
+    }
+
     var body: some View {
         // Plain Form on macOS, not wrapped in NavigationStack — Settings has
         // no NavigationLink pushes of its own to justify one. formContent
@@ -282,10 +288,13 @@ struct SettingsView: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
+                    if actionItemsAvailable {
+                        Toggle("Add action items", isOn: $settings.addActionItems)
+                    }
                 } header: {
                     Text("Emerson")
                 } footer: {
-                    Text("Pick the folder inside Emerson where recordings should go, for example Emerson > Voicenotes. Each transcribed recording becomes a new note there. Sending a recording again asks before replacing its text.")
+                    Text("Pick the folder inside Emerson where recordings should go, for example Emerson > Voicenotes. Each transcribed recording becomes a new note there. Sending a recording again asks before replacing its text.\(actionItemsAvailable ? " Add action items lists tasks it hears under an Action items heading; each one shows up as an open task in Emerson, so it is off unless you turn it on." : "")")
                 }
 
                 Section("Microphone") {

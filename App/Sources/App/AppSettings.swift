@@ -82,6 +82,13 @@ final class AppSettings: ObservableObject {
         didSet { kv.set(cleanupPunctuationEnabled, forKey: "cleanupPunctuationEnabled") }
     }
 
+    /// Adds an "Action items" list (real `- [ ]` tasks) to Emerson notes.
+    /// Off by default: every item becomes an open task in Emerson's Tasks and
+    /// Daily screens, so it should only happen when the user chooses.
+    @Published var addActionItems: Bool {
+        didSet { kv.set(addActionItems, forKey: "addActionItems") }
+    }
+
     init() {
         transistorAPIKey = KeychainHelper.get(key: "transistorAPIKey") ?? ""
         baserowToken = KeychainHelper.get(key: "baserowToken") ?? ""
@@ -98,6 +105,7 @@ final class AppSettings: ObservableObject {
         let threshold = kv.longLong(forKey: "summarizeThresholdMinutes")
         summarizeThresholdMinutes = threshold > 0 ? Int(threshold) : 5
         cleanupPunctuationEnabled = kv.bool(forKey: "cleanupPunctuationEnabled")
+        addActionItems = kv.bool(forKey: "addActionItems")
         if let data = kv.data(forKey: "cachedShows"),
            let shows = try? JSONDecoder().decode([TransistorShow].self, from: data) {
             cachedShows = shows
@@ -145,6 +153,7 @@ final class AppSettings: ObservableObject {
         let threshold = kv.longLong(forKey: "summarizeThresholdMinutes")
         if threshold > 0 { summarizeThresholdMinutes = Int(threshold) }
         cleanupPunctuationEnabled = kv.bool(forKey: "cleanupPunctuationEnabled")
+        addActionItems = kv.bool(forKey: "addActionItems")
         if let data = kv.data(forKey: "cachedShows"),
            let shows = try? JSONDecoder().decode([TransistorShow].self, from: data) {
             cachedShows = shows

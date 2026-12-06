@@ -88,5 +88,35 @@ check(stray.isEmpty, "no stray temp files \(stray)")
 // paragraphs
 check(EmersonNoteWriter.paragraphs("One. Two.") == "One. Two.", "short text stays one paragraph")
 check(EmersonNoteWriter.paragraphs("a\nb\n\nc") == "a\n\nb\n\nc", "line breaks become paragraphs")
+// 13 action items
+let noItems = EmersonNoteWriter.body(recordedAt: Date(timeIntervalSince1970: 1_796_000_000), duration: 5, summary: nil, transcript: "Words here.", flags: [])
+check(!noItems.contains("Action items"), "no action items section when there are none")
+let withItems = EmersonNoteWriter.body(recordedAt: Date(timeIntervalSince1970: 1_796_000_000), duration: 5, summary: "Sum.", transcript: "Words here.", flags: [],
+    actionItems: ["Call Lori", "- [ ] Order the sweatshirt", "call lori", "  ", "Pay <!-- due: 2026-12-02 --> the bill"])
+check(withItems.contains("## Action items\n\n- [ ] Call Lori\n- [ ] Order the sweatshirt\n- [ ] Pay  due: 2026-12-02  the bill\n\n## Transcript"), "real tasks under the heading, before the transcript, repeats and markers cleaned")
+check(withItems.range(of: "Sum.")!.lowerBound < withItems.range(of: "## Action items")!.lowerBound, "summary comes before action items")
+check(EmersonNoteWriter.cleanItem(String(repeating: "x", count: 500))!.count == 200, "long item capped")
+// 14 re-send keeps tasks
+let t1 = try EmersonNoteWriter.create(title: "Tasks note", body: withItems, folder: "Voicenotes", root: root)
+var tt = text(url(t1))
+tt = tt.replacingOccurrences(of: "- [ ] Call Lori\n", with: "- [ ] Call Lori Friday\n").replacingOccurrences(of: "- [ ] Order the sweatshirt\n", with: "")
+tt += "\n#### Completed\n\n- [x] Order the sweatshirt <!-- from: Action items -->\n"
+try tt.write(to: url(t1), atomically: true, encoding: .utf8)
+let fresh = EmersonNoteWriter.body(recordedAt: Date(timeIntervalSince1970: 1_796_000_000), duration: 5, summary: nil, transcript: "New words.", flags: [],
+    actionItems: ["A different task"])
+try EmersonNoteWriter.replaceBody(at: url(t1), with: fresh)
+let afterResend = text(url(t1))
+check(afterResend.contains("New words.") && !afterResend.contains("Words here."), "re-send replaced the transcript")
+check(afterResend.contains("- [ ] Call Lori Friday") && !afterResend.contains("A different task"), "re-send kept the edited task, dropped the fresh one")
+check(afterResend.contains("#### Completed\n\n- [x] Order the sweatshirt <!-- from: Action items -->"), "re-send kept the Completed section")
+check(!afterResend.contains("- [ ] Order the sweatshirt"), "a task checked off stays checked off")
+check(afterResend.components(separatedBy: "## Action items").count == 2 && afterResend.components(separatedBy: "#### Completed").count == 2, "no repeated sections")
+// 15 re-send into a note with no tasks adds them when the setting is on; leaves none when off
+let n1 = try EmersonNoteWriter.create(title: "Plain note", body: noItems, folder: "Voicenotes", root: root)
+try EmersonNoteWriter.replaceBody(at: url(n1), with: EmersonNoteWriter.body(recordedAt: Date(), duration: 5, summary: nil, transcript: "Words here.", flags: [], actionItems: ["Do it"]))
+check(text(url(n1)).contains("## Action items\n\n- [ ] Do it"), "re-send adds action items to a note that had none")
+let n2 = try EmersonNoteWriter.create(title: "Plain note off", body: noItems, folder: "Voicenotes", root: root)
+try EmersonNoteWriter.replaceBody(at: url(n2), with: noItems)
+check(!text(url(n2)).contains("Action items") && text(url(n2)).hasSuffix("Words here.\n"), "re-send with the setting off adds nothing")
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -100,18 +100,83 @@ enum EmersonNoteWriter {
     }
 
     /// The body Relay writes: a date and length line, the summary if there is
-    /// one, the transcript, then flagged moments.
-    static func body(recordedAt: Date, duration: TimeInterval, summary: String?, transcript: String, flags: [TimeInterval]) -> String {
+    /// one, action items if any, the transcript, then flagged moments.
+    static func body(recordedAt: Date, duration: TimeInterval, summary: String?, transcript: String, flags: [TimeInterval],
+                     actionItems: [String] = []) -> String {
         var parts = ["Recorded \(recordedAt.formatted(date: .abbreviated, time: .shortened)) · \(clock(duration))"]
         if let summary, !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             parts.append(paragraphs(summary))
         }
+        if let section = actionItemsSection(actionItems) { parts.append(section) }
         parts.append("## Transcript\n\n" + paragraphs(transcript))
         if !flags.isEmpty {
             let rows = flags.sorted().map { "- \(clock($0))" }.joined(separator: "\n")
             parts.append("## Flagged moments\n\n" + rows)
         }
         return parts.joined(separator: "\n\n")
+    }
+
+    static let actionItemsHeading = "## Action items"
+    /// Emerson moves a task you check off into this section at the end of a note.
+    static let completedHeading = "#### Completed"
+
+    /// One action item as plain task text: a single line, no list marker,
+    /// no comment markers (Emerson keeps due dates in `<!-- -->`), not endless.
+    static func cleanItem(_ raw: String) -> String? {
+        var text = raw.replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "<!--", with: "").replacingOccurrences(of: "-->", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        for marker in ["- [ ] ", "- [x] ", "- ", "* ", "• "] where text.hasPrefix(marker) {
+            text = String(text.dropFirst(marker.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+        return text.isEmpty ? nil : String(text.prefix(200))
+    }
+
+    /// `## Action items` with each item as a real open task, or nil if there
+    /// is nothing to list. Repeats are dropped.
+    static func actionItemsSection(_ items: [String]) -> String? {
+        var seen = Set<String>(), rows: [String] = []
+        for item in items {
+            guard let clean = cleanItem(item), seen.insert(clean.lowercased()).inserted else { continue }
+            rows.append("- [ ] " + clean)
+        }
+        return rows.isEmpty ? nil : actionItemsHeading + "\n\n" + rows.joined(separator: "\n")
+    }
+
+    /// A re-send writes a fresh body but never disturbs tasks: an existing
+    /// `## Action items` section (with whatever was checked off, added or
+    /// reworded in Emerson) and the `#### Completed` section Emerson keeps at
+    /// the end are carried over as they were, and the fresh action items are
+    /// dropped in their favor.
+    static func merging(fresh: String, existingBody: String) -> String {
+        func end(of start: Int, in lines: [String]) -> Int {
+            var i = start + 1
+            while i < lines.count, !lines[i].hasPrefix("## "), lines[i] != completedHeading { i += 1 }
+            return i
+        }
+        func trimmed(_ part: ArraySlice<String>) -> [String] {
+            var rows = Array(part)
+            while rows.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { rows.removeLast() }
+            return rows
+        }
+        let old = existingBody.components(separatedBy: "\n")
+        let oldSection = old.firstIndex(of: actionItemsHeading).map { trimmed(old[$0..<end(of: $0, in: old)]) }
+        let oldCompleted = old.firstIndex(of: completedHeading).map { trimmed(old[$0...]) }
+        guard oldSection != nil || oldCompleted != nil else { return fresh }
+
+        var out = fresh.components(separatedBy: "\n")
+        if let oldSection {
+            if let at = out.firstIndex(of: actionItemsHeading) {
+                out.replaceSubrange(at..<end(of: at, in: out), with: oldSection + [""])
+            } else if let at = out.firstIndex(of: "## Transcript") {
+                out.insert(contentsOf: oldSection + [""], at: at)
+            } else {
+                out += [""] + oldSection
+            }
+        }
+        if let oldCompleted, !out.contains(completedHeading) { out += [""] + oldCompleted }
+        return out.joined(separator: "\n")
     }
 
     static func clock(_ t: TimeInterval) -> String {
@@ -157,14 +222,17 @@ enum EmersonNoteWriter {
     }
 
     /// Replaces the words under an existing note's header. The header lines
-    /// stay exactly as they were. A locked note is left alone.
+    /// stay exactly as they were, and so do its tasks (see `merging`). A locked
+    /// note is left alone.
     static func replaceBody(at url: URL, with body: String) throws {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { throw WriterError.unreadable }
         guard let head = header(of: text) else { throw WriterError.noHeader }
         if head.fields.contains(where: { $0.hasPrefix("locked: ") }) { throw WriterError.locked }
         let lines = text.components(separatedBy: "\n")
         let kept = lines[0...head.end].joined(separator: "\n")
-        try write(kept + "\n\n" + body.trimmingCharacters(in: .newlines) + "\n", to: url)
+        let existingBody = lines[(head.end + 1)...].joined(separator: "\n")
+        let merged = merging(fresh: body.trimmingCharacters(in: .newlines), existingBody: existingBody)
+        try write(kept + "\n\n" + merged.trimmingCharacters(in: .newlines) + "\n", to: url)
     }
 
     // MARK: Finding a note again

@@ -57,4 +57,38 @@ enum SummarizationService {
         let response = try await session.respond(to: transcript)
         return response.content
     }
+
+    @Generable
+    struct ActionItemList {
+        @Guide(description: "Tasks the speaker says they need to do, or that someone is clearly asked to do. Short imperative phrases. Empty if there are none.")
+        var items: [String]
+    }
+
+    /// Tasks mentioned in a transcript, as short phrases. Long transcripts
+    /// are read in pieces so each stays inside the on-device model's context
+    /// window. Meant to run only when the user turns on action items.
+    static func actionItems(_ transcript: String) async throws -> [String] {
+        var found: [String] = []
+        for piece in chunks(transcript, size: 6000) {
+            let session = LanguageModelSession(
+                instructions: "You find action items in speech-to-text transcripts of someone's spoken notes. An action item is something the speaker says they need to do or remember to do, or that someone is clearly asked to do. Never invent tasks, and never list ideas, opinions or facts. Write each one as a short imperative phrase. If there are none, return an empty list."
+            )
+            let response = try await session.respond(to: "Transcript:\n\n\(piece)", generating: ActionItemList.self)
+            found += response.content.items
+        }
+        return found
+    }
+
+    private static func chunks(_ text: String, size: Int) -> [String] {
+        var result: [String] = [], current = ""
+        for word in text.split(separator: " ", omittingEmptySubsequences: true) {
+            if current.count + word.count + 1 > size, !current.isEmpty {
+                result.append(current)
+                current = ""
+            }
+            current += (current.isEmpty ? "" : " ") + word
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
 }

@@ -105,12 +105,21 @@ enum NotesPublisher {
             }
         }
 
+        // Opt-in, and never allowed to fail the send: a note without its
+        // action items beats no note.
+        var actionItems: [String] = []
+        if settings.addActionItems, #available(iOS 26.0, macOS 26.0, *), SummarizationService.isAvailable() {
+            onProgress?("Finding action items…")
+            actionItems = (try? await SummarizationService.actionItems(transcript)) ?? []
+        }
+
         onProgress?("Writing to Emerson…")
         let title = recording.episode.title.isEmpty
             ? "Recording \(recording.createdAt.formatted(date: .abbreviated, time: .shortened))"
             : recording.episode.title
         let body = EmersonNoteWriter.body(recordedAt: recording.createdAt, duration: recording.duration,
-                                          summary: summary, transcript: transcript, flags: recording.flags)
+                                          summary: summary, transcript: transcript, flags: recording.flags,
+                                          actionItems: actionItems)
         let label = summary == nil ? "Transcript" : "Summary and transcript"
 
         let written: EmersonNoteWriter.Written = try emerson.withRoot { root in
